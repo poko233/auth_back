@@ -4,7 +4,7 @@ WORKDIR /app
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
 
-# Etapa 2: aplicación con PHP 8.3 y Apache (más simple que Nginx+FPM)
+# Etapa 2: aplicación con PHP 8.3 y Apache
 FROM php:8.3-apache
 
 # Instalar dependencias del sistema y extensiones PHP necesarias
@@ -33,19 +33,18 @@ COPY . .
 # Copiar vendor desde la etapa 1
 COPY --from=vendor /app/vendor ./vendor
 
-# Ajustar permisos para storage y bootstrap/cache
-RUN chown -R www-data:www-data storage bootstrap/cache
+# Crear carpetas necesarias y ajustar permisos
+RUN mkdir -p storage/framework/views storage/framework/cache storage/framework/sessions storage/logs bootstrap/cache \
+    && chown -R www-data:www-data storage bootstrap/cache
 
-# Configurar Apache para escuchar en el puerto que Hostless inyecta
-RUN sed -i 's/80/${PORT}/g' /etc/apache2/ports.conf /etc/apache2/sites-available/000-default.conf
-
-# Variables de entorno por defecto para producción
+# Variables de entorno por defecto
 ENV APP_ENV=production
 ENV APP_DEBUG=false
 ENV LOG_CHANNEL=stderr
 
-# Exponer el puerto (Hostless usa la variable PORT, pero esto es referencial)
-EXPOSE 80
-
-# Comando de inicio: ejecuta migraciones y arranca Apache
-CMD ["sh", "-c", "php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan migrate --force && apache2-foreground"]
+# Comando de inicio: 
+# 1. Ajusta el puerto de Apache usando la variable $PORT de Hostless
+# 2. Optimiza Laravel
+# 3. Corre las migraciones
+# 4. Enciende Apache
+CMD ["sh", "-c", "sed -i \"s/80/${PORT}/g\" /etc/apache2/ports.conf /etc/apache2/sites-available/000-default.conf && php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan migrate --force && apache2-foreground"]
