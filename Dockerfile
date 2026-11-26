@@ -2,7 +2,8 @@
 FROM composer:2 AS vendor
 WORKDIR /app
 COPY composer.json composer.lock ./
-RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+# EL FIX ESTÁ ACÁ: --no-scripts evita que intente ejecutar artisan antes de tiempo
+RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-scripts
 
 # Etapa 2: aplicación con PHP 8.3 y Apache
 FROM php:8.3-apache
@@ -33,6 +34,10 @@ COPY . .
 # Copiar vendor desde la etapa 1
 COPY --from=vendor /app/vendor ./vendor
 
+# AHORA que ya está todo el código, regeneramos el autoloader y descubrimos paquetes
+RUN composer dump-autoload --optimize --no-dev
+RUN php artisan package:discover --ansi
+
 # Crear carpetas necesarias y ajustar permisos
 RUN mkdir -p storage/framework/views storage/framework/cache storage/framework/sessions storage/logs bootstrap/cache \
     && chown -R www-data:www-data storage bootstrap/cache
@@ -43,8 +48,8 @@ ENV APP_DEBUG=false
 ENV LOG_CHANNEL=stderr
 
 # Comando de inicio: 
-# 1. Ajusta el puerto de Apache usando la variable $PORT de Hostless
+# 1. Ajusta el puerto de Apache
 # 2. Optimiza Laravel
-# 3. Corre las migraciones
+# 3. Corre migraciones Y SEEDERS (--force para producción)
 # 4. Enciende Apache
-CMD ["sh", "-c", "sed -i \"s/80/${PORT}/g\" /etc/apache2/ports.conf /etc/apache2/sites-available/000-default.conf && php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan migrate --force && apache2-foreground"]
+CMD ["sh", "-c", "sed -i \"s/80/${PORT}/g\" /etc/apache2/ports.conf /etc/apache2/sites-available/000-default.conf && php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan migrate --force && php artisan db:seed --force && apache2-foreground"]
