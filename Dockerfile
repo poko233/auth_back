@@ -2,11 +2,11 @@
 FROM composer:2 AS vendor
 WORKDIR /app
 COPY composer.json composer.lock ./
-# EL FIX ESTÁ ACÁ: --no-scripts evita que intente ejecutar artisan antes de tiempo
+# Instalamos sin scripts para evitar errores de artisan prematuros
 RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-scripts
 
-# Etapa 2: aplicación con PHP 8.3 y Apache
-FROM php:8.3-apache
+# Etapa 2: aplicación con PHP 8.4 y Apache (ACTUALIZADO A 8.4)
+FROM php:8.4-apache
 
 # Instalar dependencias del sistema y extensiones PHP necesarias
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -34,7 +34,7 @@ COPY . .
 # Copiar vendor desde la etapa 1
 COPY --from=vendor /app/vendor ./vendor
 
-# AHORA que ya está todo el código, regeneramos el autoloader y descubrimos paquetes
+# AHORA que ya está todo el código y PHP 8.4, regeneramos el autoloader
 RUN composer dump-autoload --optimize --no-dev
 RUN php artisan package:discover --ansi
 
@@ -50,6 +50,6 @@ ENV LOG_CHANNEL=stderr
 # Comando de inicio: 
 # 1. Ajusta el puerto de Apache
 # 2. Optimiza Laravel
-# 3. Corre migraciones Y SEEDERS (--force para producción)
+# 3. Corre migraciones Y SEEDERS
 # 4. Enciende Apache
 CMD ["sh", "-c", "sed -i \"s/80/${PORT}/g\" /etc/apache2/ports.conf /etc/apache2/sites-available/000-default.conf && php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan migrate --force && php artisan db:seed --force && apache2-foreground"]
