@@ -3,6 +3,7 @@
 use Illuminate\Support\Str;
 
 return [
+    'limiter' => env('CACHE_LIMITER', 'file'),
 
     /*
     |--------------------------------------------------------------------------

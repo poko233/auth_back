@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'lab_oauth' => [
+        'client_id' => env('OAUTH_LOGIN_CLIENT_ID', 'lab-client'),
+        'client_secret' => env('OAUTH_LOGIN_CLIENT_SECRET', 'lab-secret'),
+    ],
 
     /*
     |--------------------------------------------------------------------------

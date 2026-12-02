@@ -16,6 +16,7 @@ use Lab\Domain\Credential\OAuth\Exception\RefreshTokenRevoked;
 use Lab\Domain\Credential\OAuth\Exception\TokenAlreadyRevoked;
 use Lab\Domain\Identity\UserId;
 use Lab\Infrastructure\Http\ApiResources\UserResource;
+use Lab\Infrastructure\Http\Requests\LoginBasicRequest;
 use Lab\Infrastructure\Http\Requests\OAuthIntrospectRequest;
 use Lab\Infrastructure\Http\Requests\OAuthRefreshRequest;
 use Lab\Infrastructure\Http\Requests\OAuthRevokeRequest;
@@ -36,6 +37,28 @@ final class OAuthController
         private RevokeToken $revoke,
         private FindUserById $findUser,
     ) {}
+
+    public function login(LoginBasicRequest $request): JsonResponse
+    {
+        $clientId = config('services.lab_oauth.client_id');
+        $clientSecret = config('services.lab_oauth.client_secret');
+        if (! is_string($clientId) || $clientId === '' || ! is_string($clientSecret) || $clientSecret === '') {
+            return response()->json(['error' => 'oauth_login_unavailable', 'detail' => 'El acceso OAuth no está configurado'], 503);
+        }
+        $values = $request->validated();
+        try {
+            $issued = $this->issue->execute($clientId, $clientSecret, $values['email'], $values['password']);
+        } catch (InvalidGrant) {
+            return response()->json(['error' => 'unauthenticated'], 401);
+        }
+
+        return response()->json([
+            'token_type' => 'Bearer',
+            'access_token' => $issued['access_token'],
+            'refresh_token' => $issued['refresh_token'],
+            'expires_in' => $issued['expires_in'],
+        ])->header('Cache-Control', 'no-store')->header('Pragma', 'no-cache');
+    }
 
     public function token(OAuthTokenRequest $request): JsonResponse
     {
