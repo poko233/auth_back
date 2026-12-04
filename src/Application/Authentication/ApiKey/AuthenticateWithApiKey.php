@@ -50,7 +50,12 @@ final class AuthenticateWithApiKey
         return new AuthenticatedPrincipal(
             UserId::fromString((string) $apiKey->userId()),
             'api_key',
-            ['key_id' => $apiKey->id()?->value(), 'label' => $apiKey->label()],
+            [
+                'key_id' => $apiKey->id()?->value(),
+                'label' => $apiKey->label(),
+                'scopes' => $apiKey->scopes(),
+                'expires_at' => $apiKey->expiresAt()?->format(DATE_ATOM),
+            ],
         );
     }
 }

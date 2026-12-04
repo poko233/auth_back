@@ -17,6 +17,7 @@ final class ApiKeyModel extends Model
         'user_id',
         'key_hash',
         'label',
+        'scopes',
         'expires_at',
         'revoked_at',
     ];
@@ -27,6 +28,7 @@ final class ApiKeyModel extends Model
     protected function casts(): array
     {
         return [
+            'scopes' => 'array',
             'expires_at' => 'datetime',
             'revoked_at' => 'datetime',
         ];

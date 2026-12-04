@@ -340,6 +340,12 @@ paths:
                   format: date-time
                   nullable: true
                   description: Instante futuro con zona horaria; se almacena en UTC. Omitir para no expirar.
+                scopes:
+                  type: array
+                  nullable: true
+                  minItems: 1
+                  items: { type: string, example: READ }
+                  description: Permisos a los que se restringe la clave. Omitir (o null) = todo lo que pueda su dueño. Nunca amplía los permisos del dueño.
       responses:
         '201':
           description: Clave emitida. El secreto plain solo se entrega aquí (Cache-Control no-store).
@@ -358,6 +364,41 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           description: Etiqueta ausente, expiración no futura, datos inválidos o usuario inactivo.
+  /auth/api-key/{id}/scopes:
+    put:
+      summary: Cambiar los alcances de una API Key sin reemitirla (permiso ADMIN)
+      description: Surte efecto en la siguiente solicitud. scopes=null quita la restricción.
+      security:
+        - Basic: []
+        - ApiKey: []
+        - JwtBearer: []
+        - OAuthBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scopes]
+              properties:
+                scopes:
+                  type: array
+                  nullable: true
+                  minItems: 1
+                  items: { type: string, example: WRITE }
+      responses:
+        '200':
+          description: API Key con los alcances actualizados
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: La API Key está revocada y no se puede modificar.
+        '422':
+          description: Alcances vacíos o con permisos inexistentes.
   /auth/api-key/users/{userId}/keys:
     get:
       summary: Listar metadatos de API Keys de un usuario (permiso ADMIN)

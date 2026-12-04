@@ -7,20 +7,26 @@ namespace Lab\Infrastructure\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Lab\Application\Access\AuthorizeAction;
+use Lab\Application\Access\ListUserPermissions;
+use Lab\Application\Access\ListUserRoles;
 use Lab\Application\Authentication\ApiKey\AuthenticateWithApiKey;
 use Lab\Application\Authentication\ApiKey\IssueApiKey;
 use Lab\Application\Authentication\ApiKey\ListApiKeys;
 use Lab\Application\Authentication\ApiKey\RevokeApiKey;
+use Lab\Application\Authentication\ApiKey\UpdateApiKeyScopes;
 use Lab\Application\Identity\FindUserById;
 use Lab\Domain\Access\PermissionName;
 use Lab\Domain\Credential\ApiKey\ApiKeyId;
+use Lab\Domain\Credential\ApiKey\Exception\ApiKeyRevoked;
 use Lab\Domain\Identity\UserId;
 use Lab\Infrastructure\Http\ApiResources\ApiKeyResource;
 use Lab\Infrastructure\Http\ApiResources\ForbiddenResource;
+use Lab\Infrastructure\Http\ApiResources\RoleResource;
 use Lab\Infrastructure\Http\ApiResources\UserResource;
 use Lab\Infrastructure\Http\Middleware\ApiKeyAuthMiddleware;
 use Lab\Infrastructure\Http\Requests\IssueApiKeyRequest;
 use Lab\Infrastructure\Http\Requests\LoginApiKeyRequest;
+use Lab\Infrastructure\Http\Requests\UpdateApiKeyScopesRequest;
 
 /**
  * Emisión, verificación y revocación de API Keys.
@@ -36,6 +42,9 @@ final class ApiKeyAuthController
         private ListApiKeys $list,
         private FindUserById $findUser,
         private AuthorizeAction $authorize,
+        private UpdateApiKeyScopes $updateScopes,
+        private ListUserRoles $listUserRoles,
+        private ListUserPermissions $listUserPermissions,
     ) {}
 
     public function login(LoginApiKeyRequest $request): JsonResponse
@@ -47,11 +56,25 @@ final class ApiKeyAuthController
         }
 
         $user = $this->findUser->execute($principal->userId);
+        $roles = $this->listUserRoles->execute($user->id());
+        $rolePermissions = $this->listUserPermissions->execute($roles);
+        $scopes = $principal->metadata['scopes'] ?? null;
+
+        // Permisos efectivos = los del rol de su dueño, recortados por los alcances de la clave.
+        $effective = is_array($scopes)
+            ? array_values(array_intersect($rolePermissions, $scopes))
+            : $rolePermissions;
 
         return response()->json([
             'user' => UserResource::make($user),
             'mechanism' => $principal->mechanism,
             'key_id' => $principal->metadata['key_id'] ?? null,
+            'label' => $principal->metadata['label'] ?? null,
+            'expires_at' => $principal->metadata['expires_at'] ?? null,
+            'roles' => array_map(RoleResource::make(...), $roles),
+            'scopes' => $scopes,
+            'role_permissions' => $rolePermissions,
+            'permissions' => $effective,
         ]);
     }
 
@@ -68,6 +91,7 @@ final class ApiKeyAuthController
             isset($validated['expires_at'])
                 ? (new \DateTimeImmutable($validated['expires_at']))->setTimezone(new \DateTimeZone('UTC'))
                 : null,
+            $validated['scopes'] ?? null,
         );
 
         return response()->json([
@@ -87,6 +111,21 @@ final class ApiKeyAuthController
         }
 
         return response()->json(null, 204);
+    }
+
+    public function updateScopes(UpdateApiKeyScopesRequest $request, string $id): JsonResponse
+    {
+        if ($denied = $this->denied($request)) {
+            return $denied;
+        }
+
+        try {
+            $apiKey = $this->updateScopes->execute(ApiKeyId::fromInt((int) $id), $request->validated()['scopes'] ?? null);
+        } catch (ApiKeyRevoked) {
+            return response()->json(['error' => 'already_revoked', 'detail' => 'Esta API Key está revocada y no se puede modificar'], 409);
+        }
+
+        return response()->json(ApiKeyResource::make($apiKey))->header('Cache-Control', 'no-store, private');
     }
 
     public function index(Request $request, string $userId): JsonResponse

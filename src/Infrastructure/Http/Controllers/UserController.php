@@ -99,11 +99,18 @@ final class UserController
 
         $user = $this->findUserById->execute($principal->userId);
         $roles = $this->listUserRoles->execute($user->id());
+        $permissions = $this->listUserPermissions->execute($roles);
+        $scopes = $principal->mechanism === 'api_key' ? ($principal->metadata['scopes'] ?? null) : null;
+
+        // Con una API Key restringida, los permisos efectivos son los del rol recortados por sus alcances.
+        if (is_array($scopes)) {
+            $permissions = array_values(array_intersect($permissions, $scopes));
+        }
 
         return response()->json([
             'user' => UserResource::make($user),
             'roles' => array_map(RoleResource::make(...), $roles),
-            'permissions' => $this->listUserPermissions->execute($roles),
+            'permissions' => $permissions,
         ]);
     }
 }

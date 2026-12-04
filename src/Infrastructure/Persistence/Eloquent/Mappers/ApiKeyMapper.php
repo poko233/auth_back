@@ -25,7 +25,24 @@ final class ApiKeyMapper
             $this->toImmutable($model->getAttribute('expires_at')),
             $this->toImmutable($model->getAttribute('revoked_at')),
             $this->toImmutable($model->getAttribute('created_at')),
+            $this->toScopes($model->getAttribute('scopes')),
         );
+    }
+
+    /**
+     * @return list<string>|null
+     */
+    private function toScopes(mixed $value): ?array
+    {
+        if (is_string($value)) {
+            $value = json_decode($value, true);
+        }
+
+        if (! is_array($value) || $value === []) {
+            return null;
+        }
+
+        return array_values(array_map('strval', $value));
     }
 
     private function toImmutable(mixed $value): ?DateTimeImmutable

@@ -39,6 +39,14 @@ final class AuthorizeAction
             return AuthorizationResult::deniedByRbac('Usuario inactivo.');
         }
 
+        // Una API Key restringida solo puede lo que sus alcances incluyen; además
+        // se exige el RBAC actual del dueño (la clave nunca supera a su dueño).
+        $scopes = $principal->metadata['scopes'] ?? null;
+
+        if ($principal->mechanism === 'api_key' && is_array($scopes) && ! in_array($permission->value(), $scopes, true)) {
+            return AuthorizationResult::deniedByRbac("La API Key no incluye el permiso {$permission->value()}.");
+        }
+
         $granted = false;
 
         foreach ($this->roles->currentRolesOf($principal->userId) as $role) {

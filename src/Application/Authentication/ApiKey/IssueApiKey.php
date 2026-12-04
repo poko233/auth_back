@@ -26,9 +26,10 @@ final class IssueApiKey
     ) {}
 
     /**
+     * @param list<string>|null $scopes null = sin restricción (todo lo que pueda su dueño).
      * @return array{apiKey: ApiKey, plain: string}
      */
-    public function execute(int $userId, ?string $label = null, ?DateTimeImmutable $expiresAt = null): array
+    public function execute(int $userId, ?string $label = null, ?DateTimeImmutable $expiresAt = null, ?array $scopes = null): array
     {
         $user = $this->users->findById(UserId::fromString((string) $userId));
 
@@ -41,7 +42,7 @@ final class IssueApiKey
         }
 
         $plain = $this->generator->generate();
-        $apiKey = $this->apiKeys->save(ApiKey::create($userId, AuthenticateWithApiKey::hash($plain), $label, $expiresAt));
+        $apiKey = $this->apiKeys->save(ApiKey::create($userId, AuthenticateWithApiKey::hash($plain), $label, $expiresAt, $scopes));
 
         return ['apiKey' => $apiKey, 'plain' => $plain];
     }

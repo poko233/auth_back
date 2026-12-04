@@ -15,7 +15,7 @@ use Lab\Infrastructure\Persistence\Eloquent\Models\ApiKeyModel;
  */
 final class EloquentApiKeyRepository implements ApiKeyRepository
 {
-    private const COLUMNS = ['id', 'user_id', 'key_hash', 'label', 'expires_at', 'revoked_at', 'created_at', 'updated_at'];
+    private const COLUMNS = ['id', 'user_id', 'key_hash', 'label', 'scopes', 'expires_at', 'revoked_at', 'created_at', 'updated_at'];
 
     public function __construct(
         private ApiKeyMapper $mapper,
@@ -37,6 +37,7 @@ final class EloquentApiKeyRepository implements ApiKeyRepository
         }
 
         $model->setAttribute('label', $apiKey->label());
+        $model->setAttribute('scopes', $apiKey->scopes());
         $model->setAttribute('expires_at', $apiKey->expiresAt());
         $model->setAttribute('revoked_at', $apiKey->revokedAt());
         $model->save();

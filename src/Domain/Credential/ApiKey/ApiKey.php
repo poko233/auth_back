@@ -23,11 +23,15 @@ final class ApiKey
         private ?DateTimeImmutable $expiresAt,
         private ?DateTimeImmutable $revokedAt,
         private ?DateTimeImmutable $createdAt = null,
+        private ?array $scopes = null,
     ) {}
 
-    public static function create(int $userId, string $keyHash, ?string $label = null, ?DateTimeImmutable $expiresAt = null): self
+    /**
+     * @param list<string>|null $scopes null = sin restricción (todo lo que pueda su dueño).
+     */
+    public static function create(int $userId, string $keyHash, ?string $label = null, ?DateTimeImmutable $expiresAt = null, ?array $scopes = null): self
     {
-        return new self(null, $userId, $keyHash, $label, $expiresAt, null);
+        return new self(null, $userId, $keyHash, $label, $expiresAt, null, null, self::normalizeScopes($scopes));
     }
 
     public static function reconstitute(
@@ -38,8 +42,9 @@ final class ApiKey
         ?DateTimeImmutable $expiresAt,
         ?DateTimeImmutable $revokedAt,
         ?DateTimeImmutable $createdAt = null,
+        ?array $scopes = null,
     ): self {
-        return new self($id, $userId, $keyHash, $label, $expiresAt, $revokedAt, $createdAt);
+        return new self($id, $userId, $keyHash, $label, $expiresAt, $revokedAt, $createdAt, self::normalizeScopes($scopes));
     }
 
     public function id(): ?ApiKeyId
@@ -90,5 +95,61 @@ final class ApiKey
     public function revoke(DateTimeImmutable $now): void
     {
         $this->revokedAt ??= $now;
+    }
+
+    /**
+     * Permisos a los que se restringe la clave; null = sin restricción.
+     *
+     * @return list<string>|null
+     */
+    public function scopes(): ?array
+    {
+        return $this->scopes;
+    }
+
+    /**
+     * @param list<string>|null $scopes
+     */
+    public function changeScopes(?array $scopes): void
+    {
+        $this->scopes = self::normalizeScopes($scopes);
+    }
+
+    /**
+     * ¿La clave incluye este permiso? Es una condición adicional: el RBAC del
+     * dueño se evalúa aparte, la clave nunca puede superar a su dueño.
+     */
+    public function allowsScope(string $permission): bool
+    {
+        return $this->scopes === null || in_array($permission, $this->scopes, true);
+    }
+
+    /**
+     * @param array<array-key, mixed>|null $scopes
+     * @return list<string>|null
+     */
+    private static function normalizeScopes(?array $scopes): ?array
+    {
+        if ($scopes === null) {
+            return null;
+        }
+
+        $names = [];
+
+        foreach ($scopes as $scope) {
+            if (! is_string($scope) || trim($scope) === '') {
+                throw new \InvalidArgumentException('Los alcances de la API Key deben ser nombres de permiso.');
+            }
+
+            $names[] = strtoupper(trim($scope));
+        }
+
+        $names = array_values(array_unique($names));
+
+        if ($names === []) {
+            throw new \InvalidArgumentException('La API Key debe tener al menos un alcance (o ninguno para no restringirla).');
+        }
+
+        return $names;
     }
 }

@@ -47,3 +47,34 @@ it('conserva el primer instante de revocación', function (): void {
 
     expect($key->revokedAt())->toBe($first);
 });
+
+it('sin alcances la key no está restringida', function (): void {
+    $key = ApiKey::create(7, str_repeat('d', 64));
+
+    expect($key->scopes())->toBeNull()
+        ->and($key->allowsScope('DELETE'))->toBeTrue();
+});
+
+it('con alcances solo incluye esos permisos y los normaliza', function (): void {
+    $key = ApiKey::create(7, str_repeat('e', 64), null, null, [' read ', 'WRITE', 'READ']);
+
+    expect($key->scopes())->toBe(['READ', 'WRITE'])
+        ->and($key->allowsScope('READ'))->toBeTrue()
+        ->and($key->allowsScope('DELETE'))->toBeFalse();
+});
+
+it('cambia y quita los alcances sin tocar el resto', function (): void {
+    $key = ApiKey::create(7, str_repeat('f', 64), 'CI', null, ['READ']);
+
+    $key->changeScopes(['READ', 'WRITE']);
+    expect($key->allowsScope('WRITE'))->toBeTrue()->and($key->label())->toBe('CI');
+
+    $key->changeScopes(null);
+    expect($key->scopes())->toBeNull()->and($key->allowsScope('DELETE'))->toBeTrue();
+});
+
+it('rechaza alcances vacíos o que no son nombres', function (): void {
+    expect(fn () => ApiKey::create(7, str_repeat('a', 64), null, null, []))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => ApiKey::create(7, str_repeat('a', 64), null, null, ['READ', '  ']))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => ApiKey::create(7, str_repeat('a', 64), null, null, [5]))->toThrow(InvalidArgumentException::class);
+});
