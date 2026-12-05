@@ -25,7 +25,6 @@ class DatabaseSeeder extends Seeder
             AssignRolesToUsersSeeder::class,
             TicketsSeeder::class,
             OAuthClientsSeeder::class,
-            DemoExperimentSeeder::class,
         ]);
     }
 }
